@@ -3,8 +3,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
-#include <iostream>
 
 #include "Types.h"
 #include "board.h"
