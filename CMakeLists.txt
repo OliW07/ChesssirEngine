@@ -57,6 +57,7 @@ add_executable(
     chess_engine 
     src/core/main.cpp
 )
+
 target_link_libraries(chess_engine PRIVATE core)
     include(FetchContent)
     FetchContent_Declare(

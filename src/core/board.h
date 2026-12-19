@@ -37,7 +37,7 @@ class Board {
     uint64_t* getBitBoardFromPiece(int pieceEnum, bool isWhite);
     uint64_t getRay(Square square1, Square square2);
 
-    void init();
+    static void init();
     void resetPosition();
     void makeMove(Move move);
     void unmakeMove(Move move);
