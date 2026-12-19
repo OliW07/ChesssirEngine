@@ -1,5 +1,7 @@
 #include "engine.h"
 
+#include <limits.h>
+
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -11,8 +13,6 @@
 Move Engine::search() {
     startTime = std::chrono::steady_clock::now();
 
-    setTimeToThink();
-
     nodesVisited = 0;
     searchAge++;
 
@@ -23,7 +23,7 @@ Move Engine::search() {
     Move bestRootMove = {};
     bestRootMove.nullMove = true;
 
-    for (int currentDepth = 1; (currentDepth <= maxDepth) && !abortSearch(); currentDepth++) {
+    for (int currentDepth = 1; (currentDepth <= maxDepth) && !shouldAbortSearch(); currentDepth++) {
         int eval = -negamax(currentDepth, alpha, beta, game.ply + 1);
 
         TTEntry entry;
@@ -60,7 +60,7 @@ int Engine::negamax(int maxDepth, int alpha, int beta, int ply) {
         }
     }
 
-    if ((nodesVisited & 2048) == 0 && abortSearch())
+    if ((nodesVisited & 2048) == 0 && shouldAbortSearch())
         return 0;  // Discard value later
 
     if (maxDepth == 0)
@@ -131,7 +131,7 @@ int Engine::negamax(int maxDepth, int alpha, int beta, int ply) {
 int Engine::quiescence(int alpha, int beta, int ply) {
     nodesVisited++;
 
-    if ((nodesVisited & 2047) == 0 && abortSearch())
+    if ((nodesVisited & 2047) == 0 && shouldAbortSearch())
         return 0;
 
     Colour activeColour = (Colour)game.board.state.whiteToMove;
@@ -188,47 +188,32 @@ void Engine::writeBestMove() {
     }
 }
 
-bool Engine::abortSearch() {
+bool Engine::shouldAbortSearch() {
     if (stopRequested)
         return true;
 
     auto now = std::chrono::steady_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - startTime).count();
+    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - startTime);
 
-    if ((elapsed >= timeToThink) && game.info.depth == -1)
-        return true;
-
-    return false;
+    return ((elapsed >= timePerMove) && game.info.depth == -1);
 }
 
-void Engine::setTimeToThink() {
-    // Check if we have used our quota of time for this search
-
-    int myTime = game.board.enginePlaysWhite ? game.info.wtime : game.info.btime;
+std::chrono::seconds Engine::getTimePerMove() const {
+    std::optional<std::chrono::seconds> myTime = game.board.enginePlaysWhite ? game.info.wtime : game.info.btime;
     int myInc = game.board.enginePlaysWhite ? game.info.winc : game.info.binc;
 
-    if (game.info.movetime != -1) {
-        // EXACT time per move
-        timeToThink = game.info.movetime;
-    } else if (game.info.infinite) {
-        // Analyze until user types "stop"
-        timeToThink = 99999999;
-    } else if (myTime != -1) {
-        if (game.info.movestogo != -1) {
+    if (game.info.timeToMove.has_value()) {
+        return game.info.timeToMove.value();
+    } else if (myTime.has_value()) {
+        if (game.info.movesToGo != -1) {
             // Tournament mode
-            timeToThink = myTime / game.info.movestogo;
-            // safety buffer
-            if (timeToThink > 50)
-                timeToThink -= 50;
+            return myTime.value() / game.info.movesToGo;
         } else {
             // Standard mode
-            timeToThink = (myTime / 20) + (myInc / 2);
+            return (myTime.value() / 20) + std::chrono::seconds{myInc / 2};
         }
-    } else if (game.info.depth != -1) {
-        // Handle in search: Set to huge time so abortSearch relies on depth check
-        timeToThink = 99999999;
     } else {
         // Fallback default
-        timeToThink = 1000;
+        return std::chrono::seconds{5};
     }
 }

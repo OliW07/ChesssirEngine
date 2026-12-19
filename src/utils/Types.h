@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <span>
@@ -96,13 +97,13 @@ struct Move {
 };
 
 struct SearchInfo {
-    int wtime = -1;
-    int btime = -1;
+    std::optional<std::chrono::seconds> timeToMove = std::nullopt;
+    std::optional<std::chrono::seconds> wtime = std::nullopt;
+    std::optional<std::chrono::seconds> btime = std::nullopt;
     int winc = 0;
     int binc = 0;
-    int movestogo = -1;
+    int movesToGo = -1;
     int depth = -1;
-    int movetime = -1;
     bool infinite = false;
 };
 
@@ -142,6 +143,7 @@ constexpr std::span<const RaysDirection> SLIDING_DIRECTIONS(Pieces piece) {
 }
 
 Colour getSquareColour(Square square);
+#include <optional>
 Colour invertColour(Colour colour);
 std::string convertMoveToAlgebraicNotation(Move move);
 

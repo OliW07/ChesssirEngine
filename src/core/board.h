@@ -21,7 +21,7 @@ class Board {
     public:
     Board() { init(); };
     BoardState state;
-    bool enginePlaysWhite;
+    bool enginePlaysWhite{};
     int historyIndex = 0;
     int eval = 0;
 

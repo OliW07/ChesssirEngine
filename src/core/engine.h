@@ -13,19 +13,18 @@ class Engine {
     Game& game;
 
     public:
-    Engine(Game& gameParam) : game(gameParam) {}
-
+    explicit Engine(Game& gameParam) : game(gameParam), timePerMove(getTimePerMove()) {}
     long long nodesVisited = 0;
     int searchAge = 0;
-    int timeToThink;
+    std::chrono::seconds timePerMove;
     std::chrono::time_point<std::chrono::steady_clock> startTime;
     std::atomic<bool> stopRequested = false;
     TranspositionTable tt{512};
 
     Move search();
     void writeBestMove();
-    void setTimeToThink();
-    bool abortSearch();
+    bool shouldAbortSearch();
     int negamax(int maxDepth, int alpha, int beta, int ply);
     int quiescence(int alpha, int beta, int ply);
+    std::chrono::seconds getTimePerMove() const;
 };

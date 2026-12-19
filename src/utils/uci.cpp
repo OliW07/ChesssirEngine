@@ -76,18 +76,24 @@ void readLoop(Game& game) {
 
             std::string token;
             while (ss >> token) {
-                if (token == "wtime")
-                    ss >> game.info.wtime;
-                else if (token == "btime")
-                    ss >> game.info.btime;
-                else if (token == "winc")
+                if (token == "wtime") {
+                    int seconds;
+                    ss >> seconds;
+                    game.info.wtime = std::chrono::seconds{seconds};
+                } else if (token == "btime") {
+                    int seconds;
+                    ss >> seconds;
+                    game.info.btime = std::chrono::seconds{seconds};
+                } else if (token == "movetime") {
+                    int seconds;
+                    ss >> seconds;
+                    game.info.timeToMove = std::chrono::seconds{seconds};
+                } else if (token == "winc")
                     ss >> game.info.winc;
                 else if (token == "binc")
                     ss >> game.info.binc;
                 else if (token == "depth")
                     ss >> game.info.depth;
-                else if (token == "movetime")
-                    ss >> game.info.movetime;
                 else if (token == "infinite")
                     game.info.infinite = true;
             }
