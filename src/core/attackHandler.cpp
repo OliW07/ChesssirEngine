@@ -18,29 +18,29 @@ uint64_t AttackHandler::getAttacks(const Square square) {
     if (game.board.isSquareEmpty(square))
         return 0ULL;
 
-    enum Pieces pieceType = (Pieces)game.board.getPieceEnum(square);
+    Piece pieceType = game.board.getPiece(square);
     Colour colour = game.board.getColour(square);
 
     switch (pieceType) {
-        case Pawn:
+        case Piece::Pawn:
             PieceAttacks =
                 game.board.getColour(square) == Colour::White ? whitePawnAttacks[square] : blackPawnAttacks[square];
             // The pawn can only attack (diagonally) is there is an enemy piece there
             PieceAttacks &= game.board.state.occupancy(invertColour(colour));
             break;
-        case Knight:
+        case Piece::Knight:
             PieceAttacks = knightMoves[square];
             break;
-        case Bishop:
+        case Piece::Bishop:
             PieceAttacks = bishopMoves[square];
             break;
-        case Rook:
+        case Piece::Rook:
             PieceAttacks = rookMoves[square];
             break;
-        case King:
+        case Piece::King:
             PieceAttacks = kingMoves[square];
             break;
-        case Queen:
+        case Piece::Queen:
             PieceAttacks = queenMoves[square];
             break;
         default:
@@ -72,7 +72,7 @@ uint64_t AttackHandler::getAttacks(const Square square) {
 
     uint64_t attacks = (PieceAttacks) & (~game.board.getFriendlyPieces(square)) & (~blockingRays);
 
-    if (pieceType == Pawn && game.board.state.enPassantSquare != -1) {
+    if (pieceType == Piece::Pawn && game.board.state.enPassantSquare != -1) {
         bool pieceWraps = pieceWrapsTheBoard(game.board.state.enPassantSquare, square);
 
         // The pawn must be diagonally next to the enpassant square to move there
@@ -109,7 +109,7 @@ uint64_t AttackHandler::getAttackers(Square square, Colour attackingColour) {
     uint64_t attackers = 0ULL;
 
     attackers |= getPawnAttackers(square, attackingColour);
-    attackers |= knightMoves[square] & game.board.state.bitboards(attackingColour, Knight);
+    attackers |= knightMoves[square] & game.board.state.bitboards(attackingColour, Piece::Knight);
 
     for (int i = 0; i < 8; ++i) {
         RaysDirection direction = static_cast<RaysDirection>(i);
@@ -119,15 +119,15 @@ uint64_t AttackHandler::getAttackers(Square square, Colour attackingColour) {
         if (attackingPieceSquare == -1)
             continue;
 
-        Pieces pieceType = (Pieces)game.board.getPieceEnum(attackingPieceSquare);
+        Piece pieceType = game.board.getPiece(attackingPieceSquare);
 
         if (game.board.getColour(attackingPieceSquare) != attackingColour)
             continue;
 
         bool straightSliding = (direction == North || direction == East || direction == West || direction == South);
 
-        if ((straightSliding && ((pieceType == Rook) || pieceType == Queen)) ||
-            (!straightSliding && ((pieceType == Bishop || pieceType == Queen)))) {
+        if ((straightSliding && ((pieceType == Piece::Rook) || pieceType == Piece::Queen)) ||
+            (!straightSliding && ((pieceType == Piece::Bishop || pieceType == Piece::Queen)))) {
             attackers |= (1ULL << attackingPieceSquare);
         }
     }
@@ -140,7 +140,7 @@ uint64_t AttackHandler::getPawnAttackers(Square square, Colour attackingColour) 
         return 0ULL;
 
     uint64_t attackers = 0ULL;
-    uint64_t* pieceBitBoard = &game.board.state.bitboards(attackingColour, Pawn);
+    uint64_t* pieceBitBoard = &game.board.state.bitboards(attackingColour, Piece::Pawn);
 
     int offsets[2] = {7, 9};
 
@@ -161,7 +161,7 @@ uint64_t AttackHandler::getPawnAttackers(Square square, Colour attackingColour) 
 }
 
 uint64_t AttackHandler::pawnControlledSquare(Colour controllingColour) {
-    uint64_t pawnBitBoard = game.board.state.bitboards(controllingColour, Pawn);
+    uint64_t pawnBitBoard = game.board.state.bitboards(controllingColour, Piece::Pawn);
     uint64_t* pawnAttacks = controllingColour == Colour::White ? whitePawnAttacks : blackPawnAttacks;
     uint64_t controlledSquares = 0ULL;
 
@@ -197,13 +197,13 @@ uint64_t AttackHandler::getPinnedPieces(Colour colour, bool includeEnemies) {
         if (game.board.getColour(secondBlocker) == game.board.getColour(kingLocation))
             continue;
 
-        enum Pieces enemyPiece = (Pieces)game.board.getPieceEnum(secondBlocker);
+        enum Piece enemyPiece = game.board.getPiece(secondBlocker);
 
-        if ((enemyPiece == Bishop || enemyPiece == Queen) &&
+        if ((enemyPiece == Piece::Bishop || enemyPiece == Piece::Queen) &&
             (direction == NorthEast || direction == NorthWest || direction == SouthEast || direction == SouthWest)) {
             pinnedPieces |= (1ULL << firstBlocker);
 
-        } else if ((enemyPiece == Rook || enemyPiece == Queen) &&
+        } else if ((enemyPiece == Piece::Rook || enemyPiece == Piece::Queen) &&
                    (direction == North || direction == South || direction == East || direction == West)) {
             pinnedPieces |= (1ULL << firstBlocker);
         }
@@ -215,11 +215,11 @@ uint64_t AttackHandler::getPinnedPieces(Colour colour, bool includeEnemies) {
 bool AttackHandler::isSquareAttacked(Square square, Colour attackingColour) {
     if (getPawnAttackers(square, attackingColour))
         return true;
-    uint64_t enemyKnights = game.board.state.bitboards(attackingColour, Knight);
-    uint64_t enemyKing = game.board.state.bitboards(attackingColour, King);
-    uint64_t enemyRooks = game.board.state.bitboards(attackingColour, Rook);
-    uint64_t enemyBishops = game.board.state.bitboards(attackingColour, Bishop);
-    uint64_t enemyQueens = game.board.state.bitboards(attackingColour, Queen);
+    uint64_t enemyKnights = game.board.state.bitboards(attackingColour, Piece::Knight);
+    uint64_t enemyKing = game.board.state.bitboards(attackingColour, Piece::King);
+    uint64_t enemyRooks = game.board.state.bitboards(attackingColour, Piece::Rook);
+    uint64_t enemyBishops = game.board.state.bitboards(attackingColour, Piece::Bishop);
+    uint64_t enemyQueens = game.board.state.bitboards(attackingColour, Piece::Queen);
 
     if (knightMoves[square] & enemyKnights)
         return true;

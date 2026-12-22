@@ -1,5 +1,8 @@
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "utils/Types.h"
@@ -36,7 +39,7 @@ Move convertAlgebraicNotationToMove(const std::string& notation) {
     std::string from = notation.substr(0, 2);
     std::string to = notation.substr(2, 2);
 
-    Pieces promotionPiece = None;
+    Piece promotionPiece = Piece::None;
 
     Move move;
 
@@ -83,31 +86,31 @@ Colour invertColour(Colour colour) {
 }
 
 void PieceList::addPiece(Square square, Colour colour) {
-    if (pieceCount[(size_t)colour] >= 16) {
+    if (pieceCount[colour] >= 16) {
         std::cout << "DEBUG: Piece list overflow attempt" << std::endl;
         return;
     }
-    list[(size_t)colour][pieceCount[(size_t)colour]] = square;
-    mapBoardLocToList[square] = pieceCount[(size_t)colour];
-    pieceCount[(size_t)colour]++;
+    list[colour][pieceCount[colour]] = square;
+    mapBoardLocToList[square] = pieceCount[colour];
+    pieceCount[colour]++;
 }
 
 void PieceList::removePiece(Square square, Colour colour) {
     int listIndex = mapBoardLocToList[square];
 
     // Swap current index with last index, to keep O(1)
-    list[(size_t)colour][listIndex] = list[(size_t)colour][pieceCount[(size_t)colour] - 1];
+    list[colour][listIndex] = list[colour][pieceCount[colour] - 1];
 
-    mapBoardLocToList[list[(size_t)colour][listIndex]] = listIndex;
+    mapBoardLocToList[list[colour][listIndex]] = listIndex;
 
-    pieceCount[(size_t)colour]--;
+    pieceCount[colour]--;
 
     mapBoardLocToList[square] = -1;
 }
 
 void PieceList::movePiece(int to, int from, Colour colour) {
     int listIndex = mapBoardLocToList[from];
-    list[(size_t)colour][listIndex] = to;
+    list[colour][listIndex] = to;
     mapBoardLocToList[from] = -1;
     mapBoardLocToList[to] = listIndex;
 }
@@ -171,7 +174,7 @@ std::string convertMoveToAlgebraicNotation(Move move) {
 
     std::string result = std::string() + letterFrom + numberFrom + letterTo + numberTo;
 
-    if (move.promotionPiece != None)
+    if (move.promotionPiece != Piece::None)
         result += pieceToNotation.at(move.promotionPiece);
 
     return result;
@@ -201,6 +204,10 @@ bool pieceWrapsTheBoard(Square square1, Square square2) {
     return !((columnsDifference < 2) && (rowsDifference < 2));
 }
 
-uint8_t convertPieceToBinary(Pieces pieceEnum, bool isWhite) {
-    return isWhite ? pieceEnum : pieceEnum + 8;
+uint8_t convertPieceToBinary(Piece piece, Colour colour) {
+    return colour == Colour::White ? toInt(piece) : toInt(piece) + 8;
+}
+
+inline std::underlying_type_t<Piece> toInt(Piece piece) {
+    return std::to_underlying(piece);
 }

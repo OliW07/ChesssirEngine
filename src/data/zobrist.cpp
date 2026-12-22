@@ -2,6 +2,7 @@
 
 #include <random>
 
+#include "Types.h"
 #include "board.h"
 
 const ZobristKeys& getZobristKeys() {
@@ -9,10 +10,10 @@ const ZobristKeys& getZobristKeys() {
         ZobristKeys k;
         std::mt19937_64 rng(123456789);
 
-        for (int piece = 0; piece < 6; piece++) {
+        for (const Piece piece : ALL_PIECES) {
             for (int square = 0; square < 64; square++) {
-                k.pieceKeys[(size_t)Colour::White][piece][square] = rng();
-                k.pieceKeys[(size_t)Colour::Black][piece][square] = rng();
+                k.pieceKeys[Colour::White][piece][square] = rng();
+                k.pieceKeys[Colour::Black][piece][square] = rng();
             }
         }
 
@@ -35,11 +36,11 @@ const ZobristKeys& getZobristKeys() {
 uint64_t generateFullHash(Board& board) {
     uint64_t hash = 0ULL;
 
-    for (int colour = 0; colour <= 1; ++colour) {
+    for (Colour colour : ALL_COLOURS) {
         for (int i = 0; i < board.state.pieceList.pieceCount[colour]; i++) {
             int loc = board.state.pieceList.list[colour][i];
-            Pieces pieceType = (Pieces)(board.state.mailBox[loc] & ~8);
 
+            const Piece pieceType = (Piece)(board.state.mailBox[loc] & ~8);
             hash ^= getZobristKeys().pieceKeys[colour][pieceType][loc];
         }
     }

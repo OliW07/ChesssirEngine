@@ -1,5 +1,7 @@
 #pragma once
 
+#include <enumArray.h>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -10,19 +12,22 @@
 #include <unordered_map>
 #include <vector>
 
-enum Pieces { Bishop, Queen, Rook, King, Pawn, Knight, None };
+enum class Piece : uint8_t { Bishop, Queen, Rook, King, Pawn, Knight, None };
 enum RaysDirection { North, South, East, West, NorthEast, SouthEast, NorthWest, SouthWest };
 enum class Colour : uint8_t { Black, White, Both };
 
 using Square = uint8_t;
 
-constexpr size_t ColourCount = 3;
 constexpr size_t PieceCount = 6;
+constexpr size_t ColourCount = 3;
 
 constexpr std::array<RaysDirection, 8> ALL_DIRECTIONS = {North,     East,      South,     West,
                                                          NorthEast, SouthEast, NorthWest, SouthWest};
 constexpr std::array<RaysDirection, 4> ORTHOGONAL_DIRECTIONS = {North, East, South, West};
 constexpr std::array<RaysDirection, 4> DIAGONAL_DIRECTIONS = {NorthEast, SouthEast, NorthWest, SouthWest};
+constexpr std::array<Piece, PieceCount> ALL_PIECES{Piece::Bishop, Piece::Queen, Piece::Rook,
+                                                   Piece::King,   Piece::Pawn,  Piece::Knight};
+constexpr std::array<Colour, 2> ALL_COLOURS{Colour::White, Colour::Black};
 
 // North, South, East, West, NorthEast, NorthWest, SouthEast, SouthWest
 constexpr std::array<int, 8> DIRECTION_OFFSETS = {8, -8, 1, -1, 9, -7, 7, -9};
@@ -32,16 +37,11 @@ const int32_t MATESCORE = 30000;
 
 class PieceList {
     public:
-    int list[2][16];
+    EnumArray<int[16], Colour, 2> list{};
+    EnumArray<int, Colour, 2> pieceCount{};
     int mapBoardLocToList[64] = {-1};
-    int pieceCount[2];
 
-    PieceList() {
-        std::fill(std::begin(mapBoardLocToList), std::end(mapBoardLocToList), -1);
-
-        pieceCount[0] = 0;
-        pieceCount[1] = 0;
-    }
+    PieceList() { std::fill(std::begin(mapBoardLocToList), std::end(mapBoardLocToList), -1); }
 
     void addPiece(Square square, Colour colour);
     void removePiece(Square square, Colour colour);
@@ -51,11 +51,11 @@ class PieceList {
 struct BitboardView {
     uint64_t bitboards[ColourCount][PieceCount] = {0ULL};
 
-    uint64_t& operator()(Colour colour, Pieces piece) {
+    uint64_t& operator()(Colour colour, Piece piece) {
         return bitboards[static_cast<size_t>(colour)][static_cast<size_t>(piece)];
     }
 
-    const uint64_t& operator()(Colour colour, Pieces piece) const {
+    const uint64_t& operator()(Colour colour, Piece piece) const {
         return bitboards[static_cast<size_t>(colour)][static_cast<size_t>(piece)];
     }
 };
@@ -87,7 +87,7 @@ struct Move {
     bool nullMove = false;
     uint8_t to{};
     uint8_t from{};
-    Pieces promotionPiece = None;
+    Piece promotionPiece = Piece::None;
     int orderScore = 0;
 
     bool operator==(const Move& otherMove) {
@@ -107,13 +107,16 @@ struct SearchInfo {
     bool infinite = false;
 };
 
-const std::unordered_map<char, Pieces> promotionCharToPiece = {{'q', Queen}, {'r', Rook}, {'n', Knight}, {'b', Bishop}};
+const std::unordered_map<char, Piece> promotionCharToPiece = {
+    {'q', Piece::Queen}, {'r', Piece::Rook}, {'n', Piece::Knight}, {'b', Piece::Bishop}};
 
-const std::unordered_map<char, Pieces> notationToPieceMap = {{'k', King},   {'q', Queen},  {'r', Rook},
-                                                             {'b', Bishop}, {'n', Knight}, {'p', Pawn}};
+const std::unordered_map<char, Piece> notationToPieceMap = {{'k', Piece::King},   {'q', Piece::Queen},
+                                                            {'r', Piece::Rook},   {'b', Piece::Bishop},
+                                                            {'n', Piece::Knight}, {'p', Piece::Pawn}};
 
-const std::unordered_map<Pieces, char> pieceToNotation = {{King, 'k'},   {Queen, 'q'},  {Rook, 'r'},
-                                                          {Bishop, 'b'}, {Knight, 'n'}, {Pawn, 'p'}};
+const std::unordered_map<Piece, char> pieceToNotation = {{Piece::King, 'k'},   {Piece::Queen, 'q'},
+                                                         {Piece::Rook, 'r'},   {Piece::Bishop, 'b'},
+                                                         {Piece::Knight, 'n'}, {Piece::Pawn, 'p'}};
 
 int convertNotationToInt(const std::string& notation);
 int convertLocationToRows(const int location);
@@ -125,27 +128,32 @@ bool onlyOnePiece(uint64_t state);
 bool squareInBounds(Square square);
 bool pieceWrapsTheBoard(Square square1, Square square2);
 
-uint8_t convertPieceToBinary(Pieces pieceEnum, bool isWhite);
+uint8_t convertPieceToBinary(Piece piece, Colour colour);
 
 RaysDirection squaresToDirection(Square square1, Square square2);
 
-constexpr std::span<const RaysDirection> SLIDING_DIRECTIONS(Pieces piece) {
+constexpr std::span<const RaysDirection> SLIDING_DIRECTIONS(Piece piece) {
     switch (piece) {
-        case Bishop:
+        case Piece::Bishop:
             return DIAGONAL_DIRECTIONS;
-        case Rook:
+        case Piece::Rook:
             return ORTHOGONAL_DIRECTIONS;
-        case Queen:
+        case Piece::Queen:
             return ALL_DIRECTIONS;
         default:
             return {};
     }
 }
 
+inline Colour operator!(Colour colour) {
+    if (colour == Colour::White)
+        return Colour::Black;
+    return Colour::White;
+}
+
 Colour getSquareColour(Square square);
-#include <optional>
 Colour invertColour(Colour colour);
 std::string convertMoveToAlgebraicNotation(Move move);
-
+inline std::underlying_type_t<Piece> toInt(Piece piece);
 Move convertAlgebraicNotationToMove(const std::string& notation);
 std::vector<int> getLocationsFromBitBoard(uint64_t bitBoard);

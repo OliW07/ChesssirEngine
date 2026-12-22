@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "Types.h"
 #include "bitops.h"
@@ -25,7 +26,7 @@ uint64_t Board::getFriendlyPieces(Square square) {
 }
 
 uint64_t Board::getKingLocation(Colour colour) {
-    return ctz64(state.bitboards(colour, King));
+    return ctz64(state.bitboards(colour, Piece::King));
 }
 
 uint64_t Board::getEnemyPieces(Square square) {
@@ -42,32 +43,9 @@ uint64_t Board::getRay(Square square1, Square square2) {
     return ray;
 }
 
-uint64_t* Board::getBitBoardFromPiece(int pieceEnum, bool isWhite) {
+uint64_t* Board::getBitBoardFromPiece(Piece pieceType, Colour colour) {
     uint64_t* pieceBitBoard = nullptr;
-    switch (pieceEnum) {
-        case 0:
-            pieceBitBoard = isWhite ? &state.bitboards(Colour::White, Bishop) : &state.bitboards(Colour::Black, Bishop);
-            break;
-        case 1:
-            pieceBitBoard = isWhite ? &state.bitboards(Colour::White, Queen) : &state.bitboards(Colour::Black, Queen);
-            break;
-        case 2:
-            pieceBitBoard = isWhite ? &state.bitboards(Colour::White, Rook) : &state.bitboards(Colour::Black, Rook);
-            break;
-        case 3:
-            pieceBitBoard = isWhite ? &state.bitboards(Colour::White, King) : &state.bitboards(Colour::Black, King);
-            break;
-        case 4:
-            pieceBitBoard = isWhite ? &state.bitboards(Colour::White, Pawn) : &state.bitboards(Colour::Black, Pawn);
-            break;
-        case 5:
-            pieceBitBoard = isWhite ? &state.bitboards(Colour::White, Knight) : &state.bitboards(Colour::Black, Knight);
-            break;
-        default:
-            throw std::runtime_error("Invalid piece enum");
-            break;
-    }
-    return pieceBitBoard;
+    return &state.bitboards(colour, pieceType);
 }
 
 void Board::resetPosition() {
@@ -82,9 +60,13 @@ void Board::resetPosition() {
     }
 }
 
-int Board::getPieceEnum(Square square) {
+std::underlying_type_t<Piece> Board::getPieceEnum(Square square) {
     // Toggle off the colour of piece, to get left with the enum
     return state.mailBox[square] & ~8;
+}
+
+Piece Board::getPiece(Square square) {
+    return static_cast<Piece>(getPieceEnum(square));
 }
 
 int Board::getFirstBlocker(Square square, RaysDirection direction) {
@@ -104,7 +86,7 @@ void Game::setPosition(std::string fen, MoveList moves) {
 
     board.state.zhash = generateFullHash(board);
 
-    for (auto& move : moves) {
+    for (const auto& move : moves) {
         board.makeMove(move);
     }
 
@@ -146,15 +128,15 @@ bool Game::isTwoFoldRepition() {
 }
 
 bool Game::isInsufficientMaterial() {
-    if (board.state.bitboards(Colour::Both, Queen) | board.state.bitboards(Colour::Both, Rook) |
-        board.state.bitboards(Colour::Both, Pawn)) {
+    if (board.state.bitboards(Colour::Both, Piece::Queen) | board.state.bitboards(Colour::Both, Piece::Rook) |
+        board.state.bitboards(Colour::Both, Piece::Pawn)) {
         return false;
     }
 
-    int whiteKnights = std::popcount(board.state.bitboards(Colour::White, Knight));
-    int blackKnights = std::popcount(board.state.bitboards(Colour::Black, Knight));
-    int whiteBishops = std::popcount(board.state.bitboards(Colour::White, Bishop));
-    int blackBishops = std::popcount(board.state.bitboards(Colour::Black, Bishop));
+    int whiteKnights = std::popcount(board.state.bitboards(Colour::White, Piece::Knight));
+    int blackKnights = std::popcount(board.state.bitboards(Colour::Black, Piece::Knight));
+    int whiteBishops = std::popcount(board.state.bitboards(Colour::White, Piece::Bishop));
+    int blackBishops = std::popcount(board.state.bitboards(Colour::Black, Piece::Bishop));
 
     int whiteMinors = whiteKnights + whiteBishops;
     int blackMinors = blackKnights + blackBishops;
@@ -169,8 +151,8 @@ bool Game::isInsufficientMaterial() {
         }
 
         if (whiteBishops == 1 && blackBishops == 1) {
-            int whiteBLoc = ctz64(board.state.bitboards(Colour::White, Bishop));
-            int blackBLoc = ctz64(board.state.bitboards(Colour::Black, Bishop));
+            int whiteBLoc = ctz64(board.state.bitboards(Colour::White, Piece::Bishop));
+            int blackBLoc = ctz64(board.state.bitboards(Colour::Black, Piece::Bishop));
 
             Colour whiteBColor = getSquareColour(whiteBLoc);
             Colour blackBColor = getSquareColour(blackBLoc);
@@ -199,7 +181,7 @@ bool Board::isCapture(Move& move) {
 
 int Board::scoreMove(Move& move) {
     if (isCapture(move)) {
-        return (10 * PieceValues[getPieceEnum(move.to)]) - PieceValues[getPieceEnum(move.from)];
+        return (10 * PieceValues[getPiece(move.to)]) - PieceValues[getPiece(move.from)];
     }
     return 0;
 }

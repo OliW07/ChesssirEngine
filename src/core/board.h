@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
 
 #include "Types.h"
 #include "attackHandler.h"
@@ -14,7 +15,7 @@ struct SavedData {
     bool enPassantCapture{};
     bool promotion{};
     uint8_t castlingRights{};
-    Pieces capturedPiece{};
+    Piece capturedPiece{};
 };
 
 class Board {
@@ -34,7 +35,7 @@ class Board {
     uint64_t getFriendlyPieces(Square square);
     uint64_t getEnemyPieces(Square square);
     uint64_t getKingLocation(Colour colour);
-    uint64_t* getBitBoardFromPiece(int pieceEnum, bool isWhite);
+    uint64_t* getBitBoardFromPiece(Piece pieceType, Colour colour);
     uint64_t getRay(Square square1, Square square2);
 
     static void init();
@@ -42,16 +43,18 @@ class Board {
     void makeMove(Move move);
     void unmakeMove(Move move);
     void unmakeRookCastle(Move move);
-    void handleCapture(int from, int to, bool isWhite);
-    void handleEnpassant(int from, int to, bool isWhite);
-    void handlePawnMove(int from, int to, bool isWhite, Pieces promotionPiece, uint64_t& pawnBitBoard);
+    void handleCapture(int from, int to, Colour colour);
+    void handleEnpassant(int from, int to, Colour colour);
+    void handlePawnMove(int from, int to, Colour colour, Piece promotionPiece, uint64_t& pawnBitBoard);
     void handleRookCastle(int newKingLoc);
-    void updateCastlingRights(int from, bool isWhite, Pieces pieceType);
+    void updateCastlingRights(int from, Colour colour, Piece pieceType);
     void saveHistory();
 
     int scoreMove(Move& move);
-    int getPieceEnum(Square square);
     int getFirstBlocker(Square square, RaysDirection direction);
+
+    Piece getPiece(Square square);
+    std::underlying_type_t<Piece> getPieceEnum(Square square);
 
     SavedData history[2048] = {};
 };

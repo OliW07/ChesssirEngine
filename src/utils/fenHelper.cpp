@@ -19,9 +19,8 @@ void parseFenString(std::string fen, BoardState& state) {
         } else if (std::isalpha(uCharacter)) {
             uint64_t* pieceBitBoard = nullptr;
 
-            bool isWhite = std::isupper(uCharacter);
-            Colour colour = isWhite ? Colour::White : Colour::Black;
-            Pieces pieceType = notationToPieceMap.at(std::tolower(uCharacter));
+            Colour colour = std::isupper(uCharacter) ? Colour::White : Colour::Black;
+            Piece pieceType = notationToPieceMap.at(std::tolower(uCharacter));
 
             pieceBitBoard = &state.bitboards(colour, pieceType);
             uint64_t pieceMask = (1ULL << boardIndex);
@@ -30,8 +29,8 @@ void parseFenString(std::string fen, BoardState& state) {
             state.occupancy(colour) ^= pieceMask;
             state.occupancy(Colour::Both) ^= pieceMask;
             state.bitboards(Colour::Both, pieceType) ^= pieceMask;
-            state.mailBox[boardIndex] = convertPieceToBinary(pieceType, isWhite);
-            state.pieceList.addPiece(boardIndex, isWhite ? Colour::White : Colour::Black);
+            state.mailBox[boardIndex] = convertPieceToBinary(pieceType, colour);
+            state.pieceList.addPiece(boardIndex, colour);
 
         } else if (uCharacter == '/') {
             // Move position down a line and to the start (left) side

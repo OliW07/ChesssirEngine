@@ -5,7 +5,7 @@
 #include "Types.h"
 
 namespace precomputedData {
-
+// TODO this is utter slop, use enum array
 extern uint64_t knightMoves[64];
 extern uint64_t kingMoves[64];
 extern uint64_t queenMoves[64];
@@ -60,31 +60,33 @@ constexpr int mirrorSquare(int square) {
 
 void precomputeBitBoardMoves();
 
-inline int evaluatePieceSquare(int pieceType, int square, bool isWhite, bool isEndgame = false) {
+inline int evaluatePieceSquare(Piece pieceType, int square, Colour colour, bool isEndgame = false) {
+    // TODO: this is utter slop, use Enum Array and ditch isEndgame bullshit for a spectrum weighting
     int value = 0;
+    const bool isWhite = colour == Colour::White;
     int tableSquare = isWhite ? square : mirrorSquare(square);
 
     switch (pieceType) {
-        case Pawn:
+        case Piece::Pawn:
             value = precomputedData::pawnPieceSquares[tableSquare];
             break;
-        case Bishop:
+        case Piece::Bishop:
             value = precomputedData::bishopPieceSquares[tableSquare];
             break;
-        case Knight:
+        case Piece::Knight:
             value = precomputedData::knightPieceSquares[tableSquare];
             break;
-        case Rook:
+        case Piece::Rook:
             value = precomputedData::rookPieceSquares[tableSquare];
             break;
-        case Queen:
+        case Piece::Queen:
             value = precomputedData::queenPieceSquares[tableSquare];
             break;
-        case King:
+        case Piece::King:
             value = isEndgame ? precomputedData::kingEndPieceSquares[tableSquare]
                               : precomputedData::kingMiddlePieceSquares[tableSquare];
             break;
-        case None:
+        case Piece::None:
             value = 0;
     }
 

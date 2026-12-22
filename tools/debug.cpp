@@ -39,18 +39,18 @@ void visualiseGraphicBoard(BoardState state) {
 
             // At each location, check all possible piece and if present add to array
 
-            bool whitePawn = state.bitboards(Colour::White, Pawn) & (1ULL << square),
-                 whiteBishop = state.bitboards(Colour::White, Bishop) & (1ULL << square),
-                 whiteKnight = state.bitboards(Colour::White, Knight) & (1ULL << square),
-                 whiteRook = state.bitboards(Colour::White, Rook) & (1ULL << square),
-                 whiteKing = state.bitboards(Colour::White, King) & (1ULL << square),
-                 whiteQueen = state.bitboards(Colour::White, Queen) & (1ULL << square),
-                 blackPawn = state.bitboards(Colour::Black, Pawn) & (1ULL << square),
-                 blackBishop = state.bitboards(Colour::Black, Bishop) & (1ULL << square),
-                 blackKnight = state.bitboards(Colour::Black, Knight) & (1ULL << square),
-                 blackRook = state.bitboards(Colour::Black, Rook) & (1ULL << square),
-                 blackKing = state.bitboards(Colour::Black, King) & (1ULL << square),
-                 blackQueen = state.bitboards(Colour::Black, Queen) & (1ULL << square);
+            bool whitePawn = state.bitboards(Colour::White, Piece::Pawn) & (1ULL << square),
+                 whiteBishop = state.bitboards(Colour::White, Piece::Bishop) & (1ULL << square),
+                 whiteKnight = state.bitboards(Colour::White, Piece::Knight) & (1ULL << square),
+                 whiteRook = state.bitboards(Colour::White, Piece::Rook) & (1ULL << square),
+                 whiteKing = state.bitboards(Colour::White, Piece::King) & (1ULL << square),
+                 whiteQueen = state.bitboards(Colour::White, Piece::Queen) & (1ULL << square),
+                 blackPawn = state.bitboards(Colour::Black, Piece::Pawn) & (1ULL << square),
+                 blackBishop = state.bitboards(Colour::Black, Piece::Bishop) & (1ULL << square),
+                 blackKnight = state.bitboards(Colour::Black, Piece::Knight) & (1ULL << square),
+                 blackRook = state.bitboards(Colour::Black, Piece::Rook) & (1ULL << square),
+                 blackKing = state.bitboards(Colour::Black, Piece::King) & (1ULL << square),
+                 blackQueen = state.bitboards(Colour::Black, Piece::Queen) & (1ULL << square);
 
             if (whitePawn)
                 temp = 'P';

@@ -18,10 +18,10 @@ uint64_t MoveGenerator::getPseudoLegalMoves(const Square square) {
     uint64_t pseudoLegalMoves = game.attackHandler.getAttacks(square);
     bool isWhite = game.board.getColour(square) == Colour::White;
 
-    enum Pieces pieceType = (Pieces)game.board.getPieceEnum(square);
+    Piece pieceType = game.board.getPiece(square);
 
     // Add (non attack) pawn moves
-    if (pieceType == Pawn) {
+    if (pieceType == Piece::Pawn) {
         uint64_t* pawnMoves = isWhite ? &whitePawnMoves[square] : &blackPawnMoves[square];
 
         // Pawns can't move onto their own pieces or friendly pieces
@@ -42,7 +42,7 @@ uint64_t MoveGenerator::getPseudoLegalMoves(const Square square) {
 
     // Add castling
 
-    if (pieceType == King && game.board.state.castlingRights > 0) {
+    if (pieceType == Piece::King && game.board.state.castlingRights > 0) {
         if (isWhite && (game.board.state.castlingRights & 8) &&
             !game.attackHandler.isSquareAttacked(5, Colour::Black) &&
             !game.attackHandler.isSquareAttacked(6, Colour::Black) && game.board.isSquareEmpty(5) &&
@@ -79,7 +79,7 @@ uint64_t MoveGenerator::getPseudoLegalMoves(const Square square) {
 uint64_t MoveGenerator::applyLegalMoveValidation(const Square square, uint64_t moves) {
     uint64_t legalMoves = moves;
 
-    enum Pieces pieceType = (Pieces)game.board.getPieceEnum(square);
+    Piece pieceType = game.board.getPiece(square);
 
     bool isWhite = game.board.getColour(square) == Colour::White;
     Colour colour = isWhite ? Colour::White : Colour::Black;
@@ -87,7 +87,7 @@ uint64_t MoveGenerator::applyLegalMoveValidation(const Square square, uint64_t m
 
     int kingLocation = game.board.getKingLocation(colour);
 
-    if (pieceType == King) {
+    if (pieceType == Piece::King) {
         // For each move, check the square is not controlled by the enemy and disallow king from castling whilst in
         // check
         uint64_t movesClone = legalMoves;
@@ -112,9 +112,9 @@ uint64_t MoveGenerator::applyLegalMoveValidation(const Square square, uint64_t m
             int attackerLoc = ctz64(attackers);
             attackers &= (attackers - 1);
 
-            enum Pieces attackerType = (Pieces)game.board.getPieceEnum(attackerLoc);
+            Piece attackerType = game.board.getPiece(attackerLoc);
 
-            if (attackerType == Knight || attackerType == King || attackerType == Pawn)
+            if (attackerType == Piece::Knight || attackerType == Piece::King || attackerType == Piece::Pawn)
                 continue;
 
             RaysDirection direction = squaresToDirection(attackerLoc, square);
@@ -134,13 +134,13 @@ uint64_t MoveGenerator::applyLegalMoveValidation(const Square square, uint64_t m
 
         uint64_t blockingCapturingRay;
 
-        if (game.board.getPieceEnum(attackerLocation) == Knight) {
+        if (game.board.getPiece(attackerLocation) == Piece::Knight) {
             blockingCapturingRay = attackers;
         } else {
             blockingCapturingRay = game.board.getRay(kingLocation, attackerLocation);
         }
         int enpassantVictimLoc = isWhite ? game.board.state.enPassantSquare - 8 : game.board.state.enPassantSquare + 8;
-        if (pieceType == Pawn && ((1ULL << game.board.state.enPassantSquare) & legalMoves) &&
+        if (pieceType == Piece::Pawn && ((1ULL << game.board.state.enPassantSquare) & legalMoves) &&
             (1ULL << attackerLocation) & (1ULL << enpassantVictimLoc)) {
             // Pawns capturing enpassant may capture if it is the one attacking piece
             legalMoves &= blockingCapturingRay;
@@ -160,7 +160,7 @@ uint64_t MoveGenerator::applyLegalMoveValidation(const Square square, uint64_t m
     }
 
     // Taking enpassant removes two pieces, disallow if both pieces are pinned
-    if (pieceType == Pawn) {
+    if (pieceType == Piece::Pawn) {
         uint64_t movesClone = legalMoves;
 
         while (movesClone) {
@@ -174,8 +174,8 @@ uint64_t MoveGenerator::applyLegalMoveValidation(const Square square, uint64_t m
                 (convertLocationToRows(square) - convertLocationToRows(move) != 0) &&
                 !((1ULL << move) & game.board.state.occupancy(Colour::Both))) {
                 // Temporarily remove the pawn, to check if the enpassant victim is pinned
-                uint64_t* pawnBitBoard = isWhite ? &game.board.state.bitboards(Colour::White, Pawn)
-                                                 : &game.board.state.bitboards(Colour::Black, Pawn);
+                uint64_t* pawnBitBoard = isWhite ? &game.board.state.bitboards(Colour::White, Piece::Pawn)
+                                                 : &game.board.state.bitboards(Colour::Black, Piece::Pawn);
 
                 uint64_t pawnMask = (1ULL << square);
 
@@ -208,11 +208,11 @@ uint64_t MoveGenerator::getLegalMoves(const Square square) {
 
     uint64_t legalMoves = applyLegalMoveValidation(square, getPseudoLegalMoves(square));
 
-    enum Pieces pieceType = (Pieces)game.board.getPieceEnum(square);
+    Piece pieceType = game.board.getPiece(square);
 
     // Remove pawns promting, handling seperately with multiple outcomes
 
-    if (pieceType == Pawn) {
+    if (pieceType == Piece::Pawn) {
         int promotionRank = game.board.getColour(square) == Colour::White ? 7 : 0;
         legalMoves &= ~(rankMasks[promotionRank]);
     }
@@ -221,8 +221,8 @@ uint64_t MoveGenerator::getLegalMoves(const Square square) {
 }
 
 uint64_t MoveGenerator::getPromotionMoves(const Square square) {
-    Pieces pieceType = (Pieces)game.board.getPieceEnum(square);
-    if (pieceType != Pawn)
+    Piece pieceType = game.board.getPiece(square);
+    if (pieceType != Piece::Pawn)
         return 0ULL;
 
     int promotionRank = game.board.getColour(square) == Colour::White ? 7 : 0;
@@ -237,8 +237,8 @@ MoveList MoveGenerator::getAllMoves() {
 
     Colour activeColour = (Colour)game.board.state.whiteToMove;
 
-    for (int i = 0; i < game.board.state.pieceList.pieceCount[(size_t)activeColour]; i++) {
-        int pieceLoc = game.board.state.pieceList.list[(size_t)activeColour][i];
+    for (int i = 0; i < game.board.state.pieceList.pieceCount[activeColour]; i++) {
+        int pieceLoc = game.board.state.pieceList.list[activeColour][i];
         uint64_t legalMoves = getLegalMoves(pieceLoc);
         uint64_t promotionMoves = getPromotionMoves(pieceLoc);
 
@@ -257,7 +257,7 @@ MoveList MoveGenerator::getAllMoves() {
             move.to = ctz64(promotionMoves);
             promotionMoves &= (promotionMoves - 1);
 
-            for (Pieces promotionPiece : {Rook, Knight, Bishop, Queen}) {
+            for (Piece promotionPiece : {Piece::Rook, Piece::Knight, Piece::Bishop, Piece::Queen}) {
                 move.promotionPiece = promotionPiece;
                 moves.add(move);
 
@@ -274,8 +274,8 @@ MoveList MoveGenerator::getAllCaptures() {
 
     Colour activeColour = (Colour)game.board.state.whiteToMove;
 
-    for (int i = 0; i < game.board.state.pieceList.pieceCount[(size_t)activeColour]; i++) {
-        int pieceLoc = game.board.state.pieceList.list[(size_t)activeColour][i];
+    for (int i = 0; i < game.board.state.pieceList.pieceCount[activeColour]; i++) {
+        int pieceLoc = game.board.state.pieceList.list[activeColour][i];
         uint64_t legalMoves = getLegalMoves(pieceLoc);
         uint64_t promotionMoves = getPromotionMoves(pieceLoc);
 
@@ -292,7 +292,7 @@ MoveList MoveGenerator::getAllCaptures() {
                 moves.add(move);
                 setCaptureScore(move, game.board);
                 if (isEnPassant) {
-                    move.orderScore = PieceValues[Pawn] * 10 - PieceValues[Pawn];
+                    move.orderScore = PieceValues[Piece::Pawn] * 10 - PieceValues[Piece::Pawn];
                 }
             }
         }
@@ -301,7 +301,7 @@ MoveList MoveGenerator::getAllCaptures() {
             move.to = ctz64(promotionMoves);
             promotionMoves &= (promotionMoves - 1);
 
-            for (Pieces promotionPiece : {Rook, Knight, Bishop, Queen}) {
+            for (Piece promotionPiece : {Piece::Rook, Piece::Knight, Piece::Bishop, Piece::Queen}) {
                 move.promotionPiece = promotionPiece;
 
                 if (game.board.state.occupancy(Colour::Both) & (1ULL << move.to)) {
@@ -317,8 +317,8 @@ MoveList MoveGenerator::getAllCaptures() {
 
 void setCaptureScore(Move& move, Board& board) {
     if (board.state.mailBox[move.to] != 0) {
-        int victimValue = PieceValues[board.getPieceEnum(move.to)];
-        int attackerValue = PieceValues[board.getPieceEnum(move.from)];
+        int victimValue = PieceValues[board.getPiece(move.to)];
+        int attackerValue = PieceValues[board.getPiece(move.from)];
         move.orderScore = victimValue * 10 - attackerValue;
     }
 }

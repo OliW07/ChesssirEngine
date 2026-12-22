@@ -8,7 +8,7 @@ class TTTest : public ::testing::Test {
 
 TEST_F(TTTest, WriteAndProbe) {
     uint64_t hash = 0x123456789ABCDEF0;
-    Move bestMove = {false, 60, 50, Queen};
+    Move bestMove = {false, 60, 50, Piece::Queen};
     int16_t eval = 150;
     uint8_t depth = 10;
     uint8_t age = 1;
@@ -27,7 +27,8 @@ TEST_F(TTTest, WriteAndProbe) {
 
 TEST_F(TTTest, ReplacementLogic) {
     uint64_t hash = 0xAAAA;  // Same hash for both
-    Move move = {false, 58, 57, None};
+    // TODO: this move construction is garbage
+    Move move = {false, 58, 57, Piece::None};
 
     // Write a deep entry
     tt.write(hash, 20, 1, 100, move, NodeType::Exact);

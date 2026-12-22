@@ -1,5 +1,4 @@
 #include <cstdint>
-#include <iostream>
 
 #include "Types.h"
 #include "board.h"
@@ -16,7 +15,7 @@ void Board::makeMove(Move move) {
     history[historyIndex].halfMoveClock = state.halfMoveClock;
     history[historyIndex].enPassantLoc = state.enPassantSquare;
     history[historyIndex].castlingRights = state.castlingRights;
-    history[historyIndex].capturedPiece = None;
+    history[historyIndex].capturedPiece = Piece::None;
     history[historyIndex].enPassantCapture = false;
     history[historyIndex].promotion = false;
     history[historyIndex].zhash = state.zhash;
@@ -25,18 +24,18 @@ void Board::makeMove(Move move) {
     if (state.enPassantSquare != -1)
         state.zhash ^= getZobristKeys().enPassantKeys[convertLocationToColumns(state.enPassantSquare)];
 
-    Pieces pieceType = (Pieces)getPieceEnum(move.from);
+    Piece pieceType = getPiece(move.from);
     bool isWhite = getColour(move.from) == Colour::White;
     Colour colour = isWhite ? Colour::White : Colour::Black;
 
-    uint64_t* pieceBitBoard = getBitBoardFromPiece((int)pieceType, isWhite);
+    uint64_t* pieceBitBoard = getBitBoardFromPiece(pieceType, colour);
 
     if ((1ULL << move.to) & state.occupancy(Colour::Both)) {
-        handleCapture(move.from, move.to, isWhite);
+        handleCapture(move.from, move.to, colour);
     }
 
-    else if (pieceType == Pawn && move.to == state.enPassantSquare && state.enPassantSquare != -1) {
-        handleEnpassant(move.from, move.to, isWhite);
+    else if (pieceType == Piece::Pawn && move.to == state.enPassantSquare && state.enPassantSquare != -1) {
+        handleEnpassant(move.from, move.to, colour);
     }
 
     uint64_t moveMask = (1ULL << move.to) | (1ULL << move.from);
@@ -44,31 +43,32 @@ void Board::makeMove(Move move) {
     *pieceBitBoard ^= moveMask;
     state.bitboards(Colour::Both, pieceType) ^= moveMask;
 
-    state.mailBox[move.to] = convertPieceToBinary(pieceType, isWhite);
+    state.mailBox[move.to] = convertPieceToBinary(pieceType, colour);
     state.mailBox[move.from] = 0;
 
     state.pieceList.movePiece(move.to, move.from, (Colour)isWhite);
 
-    state.zhash ^= getZobristKeys().pieceKeys[isWhite][pieceType][move.to];
-    state.zhash ^= getZobristKeys().pieceKeys[isWhite][pieceType][move.from];
+    state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.to];
+    state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.from];
 
-    eval += evaluatePieceSquare(pieceType, move.to, isWhite, false);
-    eval -= evaluatePieceSquare(pieceType, move.from, isWhite, false);
+    eval += evaluatePieceSquare(pieceType, move.to, colour, false);
+    eval -= evaluatePieceSquare(pieceType, move.from, colour, false);
 
-    if (pieceType == Pawn) {
-        handlePawnMove(move.from, move.to, isWhite, move.promotionPiece, *pieceBitBoard);
+    if (pieceType == Piece::Pawn) {
+        handlePawnMove(move.from, move.to, colour, move.promotionPiece, *pieceBitBoard);
 
     } else {
         state.enPassantSquare = -1;
     }
 
-    if ((pieceType == King || pieceType == Rook) && state.castlingRights > 0) {
-        updateCastlingRights(move.from, isWhite, pieceType);
+    if ((pieceType == Piece::King || pieceType == Piece::Rook) && state.castlingRights > 0) {
+        updateCastlingRights(move.from, colour, pieceType);
     }
 
     // If castling, move the rook
 
-    if (pieceType == King && (abs(convertLocationToColumns(move.to) - convertLocationToColumns(move.from)) > 1)) {
+    if (pieceType == Piece::King &&
+        (abs(convertLocationToColumns(move.to) - convertLocationToColumns(move.from)) > 1)) {
         handleRookCastle(move.to);
     }
 
@@ -94,12 +94,12 @@ void Board::unmakeMove(Move move) {
 
     SavedData restored = history[historyIndex];
 
-    Pieces pieceType = restored.promotion ? Pawn : (Pieces)getPieceEnum(move.to);
+    Piece pieceType = restored.promotion ? Piece::Pawn : getPiece(move.to);
     bool isWhite = state.whiteToMove;
     Colour colour = isWhite ? Colour::White : Colour::Black;
     Colour enemyColour = isWhite ? Colour::Black : Colour::White;
 
-    uint64_t* pieceBitBoard = getBitBoardFromPiece((int)pieceType, isWhite);
+    uint64_t* pieceBitBoard = getBitBoardFromPiece(pieceType, colour);
 
     if (restored.promotion) {
         // We need to replace the phantom pawn as when we XOR pawn bitboard later with no pawn there, one appears
@@ -108,20 +108,21 @@ void Board::unmakeMove(Move move) {
         *pieceBitBoard ^= newPieceMask;
 
         // Remove the promoted piece
-        Pieces promotionType = (Pieces)getPieceEnum(move.to);
-        uint64_t* promotedPieceBitBoard = getBitBoardFromPiece(promotionType, isWhite);
+        // Fix this slop
+        Piece promotionType = getPiece(move.to);
+        uint64_t* promotedPieceBitBoard = getBitBoardFromPiece(promotionType, colour);
         *promotedPieceBitBoard ^= newPieceMask;
         state.bitboards(Colour::Both, promotionType) ^= newPieceMask;
-        state.bitboards(Colour::Both, Pawn) ^= newPieceMask;
-        state.zhash ^= getZobristKeys().pieceKeys[isWhite][Pawn][move.to];
-        state.zhash ^= getZobristKeys().pieceKeys[isWhite][promotionType][move.to];
+        state.bitboards(Colour::Both, Piece::Pawn) ^= newPieceMask;
+        state.zhash ^= getZobristKeys().pieceKeys[colour][Piece::Pawn][move.to];
+        state.zhash ^= getZobristKeys().pieceKeys[colour][promotionType][move.to];
 
         eval -= isWhite ? PieceValues[promotionType] : -PieceValues[promotionType];
-        eval += isWhite ? PieceValues[Pawn] : -PieceValues[Pawn];
+        eval += isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn];
 
-        eval -= evaluatePieceSquare(promotionType, move.to, isWhite, false);
+        eval -= evaluatePieceSquare(promotionType, move.to, colour, false);
         // Add back on where the pawn is, as later this will be subtracted, which is incorrect for pawn promotions
-        eval += evaluatePieceSquare(Pawn, move.to, isWhite, false);
+        eval += evaluatePieceSquare(Piece::Pawn, move.to, colour, false);
     }
     // XOR old hash data out
     if (state.enPassantSquare != -1) {
@@ -139,7 +140,8 @@ void Board::unmakeMove(Move move) {
         state.zhash ^= getZobristKeys().enPassantKeys[convertLocationToColumns(restored.enPassantLoc)];
     }
 
-    if (pieceType == King && (abs(convertLocationToColumns(move.to) - convertLocationToColumns(move.from)) > 1)) {
+    if (pieceType == Piece::King &&
+        (abs(convertLocationToColumns(move.to) - convertLocationToColumns(move.from)) > 1)) {
         unmakeRookCastle(move);
     }
 
@@ -148,43 +150,43 @@ void Board::unmakeMove(Move move) {
     *pieceBitBoard ^= moveMask;
     state.bitboards(Colour::Both, pieceType) ^= moveMask;
 
-    state.mailBox[move.from] = convertPieceToBinary(pieceType, isWhite);
+    state.mailBox[move.from] = convertPieceToBinary(pieceType, colour);
     state.mailBox[move.to] = 0;
 
-    state.pieceList.movePiece(move.from, move.to, (Colour)isWhite);
+    state.pieceList.movePiece(move.from, move.to, colour);
 
     state.occupancy(colour) ^= moveMask;
     state.occupancy(Colour::Both) ^= moveMask;
 
-    state.zhash ^= getZobristKeys().pieceKeys[isWhite][pieceType][move.to];
-    state.zhash ^= getZobristKeys().pieceKeys[isWhite][pieceType][move.from];
+    state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.to];
+    state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.from];
 
-    eval += evaluatePieceSquare(pieceType, move.from, isWhite, false);
-    eval -= evaluatePieceSquare(pieceType, move.to, isWhite, false);
+    eval += evaluatePieceSquare(pieceType, move.from, colour, false);
+    eval -= evaluatePieceSquare(pieceType, move.to, colour, false);
 
     if (restored.enPassantCapture) {
         int capturedPawnPos = isWhite ? move.to - 8 : move.to + 8;
 
         uint64_t pawnMask = (1ULL << capturedPawnPos);
         // Add the pawn back
-        uint64_t* capturedBitBoard = getBitBoardFromPiece(Pawn, !isWhite);
+        uint64_t* capturedBitBoard = getBitBoardFromPiece(Piece::Pawn, !colour);
         *capturedBitBoard ^= pawnMask;
 
-        eval -= (isWhite ? PieceValues[Pawn] : -PieceValues[Pawn]);
+        eval -= (isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn]);
 
-        eval += evaluatePieceSquare(Pawn, capturedPawnPos, !isWhite, false);
+        eval += evaluatePieceSquare(Piece::Pawn, capturedPawnPos, !colour, false);
 
         state.occupancy(enemyColour) ^= pawnMask;
         state.occupancy(Colour::Both) ^= pawnMask;
 
-        state.bitboards(Colour::Both, Pawn) ^= pawnMask;
-        state.zhash ^= getZobristKeys().pieceKeys[!isWhite][Pawn][capturedPawnPos];
+        state.bitboards(Colour::Both, Piece::Pawn) ^= pawnMask;
+        state.zhash ^= getZobristKeys().pieceKeys[!colour][Piece::Pawn][capturedPawnPos];
 
-        state.mailBox[capturedPawnPos] = convertPieceToBinary(Pawn, !isWhite);
-        state.pieceList.addPiece(capturedPawnPos, (Colour)!isWhite);
+        state.mailBox[capturedPawnPos] = convertPieceToBinary(Piece::Pawn, !colour);
+        state.pieceList.addPiece(capturedPawnPos, (Colour)!colour);
 
-    } else if (restored.capturedPiece != None) {
-        uint64_t* capturedBitBoard = getBitBoardFromPiece(restored.capturedPiece, !isWhite);
+    } else if (restored.capturedPiece != Piece::None) {
+        uint64_t* capturedBitBoard = getBitBoardFromPiece(restored.capturedPiece, !colour);
         uint64_t capturedMask = (1ULL << move.to);
 
         *capturedBitBoard ^= capturedMask;
@@ -193,25 +195,25 @@ void Board::unmakeMove(Move move) {
         state.occupancy(Colour::Both) ^= capturedMask;
 
         state.bitboards(Colour::Both, restored.capturedPiece) ^= capturedMask;
-        state.zhash ^= getZobristKeys().pieceKeys[!isWhite][restored.capturedPiece][move.to];
+        state.zhash ^= getZobristKeys().pieceKeys[!colour][restored.capturedPiece][move.to];
 
-        state.mailBox[move.to] = convertPieceToBinary(restored.capturedPiece, !isWhite);
-        state.pieceList.addPiece(move.to, (Colour)!isWhite);
+        state.mailBox[move.to] = convertPieceToBinary(restored.capturedPiece, !colour);
+        state.pieceList.addPiece(move.to, (Colour)!colour);
 
         eval -= (isWhite ? PieceValues[restored.capturedPiece] : -PieceValues[restored.capturedPiece]);
-        eval += evaluatePieceSquare(restored.capturedPiece, move.to, !isWhite, false);
+        eval += evaluatePieceSquare(restored.capturedPiece, move.to, !colour, false);
     }
 
     if (state.whiteToMove != state.whiteStarts)
         state.fullMoveClock--;
 }
 
-void Board::handleCapture(int from, int to, bool isWhite) {
+void Board::handleCapture(int from, int to, Colour colour) {
     // Capturing a piece
 
-    Pieces capturedPiece = (Pieces)getPieceEnum(to);
+    Piece capturedPiece = (Piece)getPieceEnum(to);
 
-    if (capturedPiece == Rook && state.castlingRights > 0) {
+    if (capturedPiece == Piece::Rook && state.castlingRights > 0) {
         // XOR the old castlingRights
         state.zhash ^= getZobristKeys().castlingKeys[state.castlingRights];
         switch (to) {
@@ -233,61 +235,62 @@ void Board::handleCapture(int from, int to, bool isWhite) {
     }
 
     // Caputuring an enemy piece increases your sides eval
-    eval += (isWhite ? PieceValues[capturedPiece] : -PieceValues[capturedPiece]);
-    eval -= evaluatePieceSquare(capturedPiece, to, !isWhite, false);
+    eval += (colour == Colour::White ? PieceValues[capturedPiece] : -PieceValues[capturedPiece]);
+    eval -= evaluatePieceSquare(capturedPiece, to, !colour, false);
 
-    uint64_t* capturedBitBoard = getBitBoardFromPiece(capturedPiece, !isWhite);
+    uint64_t* capturedBitBoard = getBitBoardFromPiece(capturedPiece, !colour);
     uint64_t capturedMask = (1ULL << to);
 
-    Colour enemyColour = isWhite ? Colour::Black : Colour::White;
+    Colour enemyColour = colour == Colour::White ? Colour::Black : Colour::White;
 
     // Toggle off the captured piece
     *capturedBitBoard ^= capturedMask;
     state.occupancy(enemyColour) ^= capturedMask;
-    state.mailBox[to] = convertPieceToBinary(capturedPiece, isWhite);
-    state.pieceList.removePiece(to, (Colour)!isWhite);
+    state.mailBox[to] = convertPieceToBinary(capturedPiece, colour);
+    state.pieceList.removePiece(to, (Colour)!colour);
 
     state.bitboards(Colour::Both, capturedPiece) ^= capturedMask;
 
-    state.zhash ^= getZobristKeys().pieceKeys[!isWhite][capturedPiece][to];
+    state.zhash ^= getZobristKeys().pieceKeys[!colour][capturedPiece][to];
 
     state.halfMoveClock = -1;
 
     history[historyIndex].capturedPiece = capturedPiece;
 }
 
-void Board::handleEnpassant(int from, int to, bool isWhite) {
-    uint64_t* capturedBitBoard = getBitBoardFromPiece(Pawn, !isWhite);
+void Board::handleEnpassant(int from, int to, Colour colour) {
+    uint64_t* capturedBitBoard = getBitBoardFromPiece(Piece::Pawn, !colour);
+    const bool isWhite = colour == Colour::White;
     int capturePos = isWhite ? to - 8 : to + 8;
     uint64_t captureMask = 1ULL << capturePos;
 
-    eval += isWhite ? PieceValues[Pawn] : -PieceValues[Pawn];
-    eval -= evaluatePieceSquare(Pawn, capturePos, !isWhite, false);
+    eval += isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn];
+    eval -= evaluatePieceSquare(Piece::Pawn, capturePos, !colour, false);
 
     Colour enemyColour = isWhite ? Colour::Black : Colour::White;
     *capturedBitBoard ^= captureMask;
     state.occupancy(enemyColour) ^= captureMask;
     state.occupancy(Colour::Both) ^= captureMask;
-    state.bitboards(Colour::Both, Pawn) ^= captureMask;
+    state.bitboards(Colour::Both, Piece::Pawn) ^= captureMask;
     state.mailBox[capturePos] = 0;
-    state.zhash ^= getZobristKeys().pieceKeys[!isWhite][Pawn][capturePos];
-    state.pieceList.removePiece(capturePos, (Colour)!isWhite);
+    state.zhash ^= getZobristKeys().pieceKeys[!colour][Piece::Pawn][capturePos];
+    state.pieceList.removePiece(capturePos, (Colour)!colour);
     state.halfMoveClock = -1;
-    history[historyIndex].capturedPiece = Pawn;
+    history[historyIndex].capturedPiece = Piece::Pawn;
     history[historyIndex].enPassantCapture = true;
 }
 
-void Board::updateCastlingRights(int from, bool isWhite, Pieces pieceType) {
+void Board::updateCastlingRights(int from, Colour colour, Piece pieceType) {
     uint8_t oldRights = state.castlingRights;
     bool changedRights = false;
 
-    if (isWhite) {
-        if ((pieceType == Rook && from == 0) || pieceType == King) {
+    if (colour == Colour::White) {
+        if ((pieceType == Piece::Rook && from == 0) || pieceType == Piece::King) {
             state.castlingRights &= ~4;
             changedRights = true;
         }
 
-        if ((pieceType == Rook && from == 7) || pieceType == King) {
+        if ((pieceType == Piece::Rook && from == 7) || pieceType == Piece::King) {
             state.castlingRights &= ~8;
             changedRights = true;
         }
@@ -295,12 +298,12 @@ void Board::updateCastlingRights(int from, bool isWhite, Pieces pieceType) {
     }
 
     else {
-        if ((pieceType == Rook && from == 63) || pieceType == King) {
+        if ((pieceType == Piece::Rook && from == 63) || pieceType == Piece::King) {
             state.castlingRights &= ~2;
             changedRights = true;
         }
 
-        if ((pieceType == Rook && from == 56) || pieceType == King) {
+        if ((pieceType == Piece::Rook && from == 56) || pieceType == Piece::King) {
             state.castlingRights &= ~1;
             changedRights = true;
         }
@@ -311,7 +314,8 @@ void Board::updateCastlingRights(int from, bool isWhite, Pieces pieceType) {
     }
 }
 
-void Board::handlePawnMove(int from, int to, bool isWhite, Pieces promotionPiece, uint64_t& pawnBitBoard) {
+void Board::handlePawnMove(int from, int to, Colour colour, Piece promotionPiece, uint64_t& pawnBitBoard) {
+    const bool isWhite = colour == Colour::White;
     if (abs(convertLocationToRows(from) - convertLocationToRows(to)) == 2) {
         // Set the enpassant square
         state.enPassantSquare = isWhite ? from + 8 : from - 8;
@@ -323,24 +327,24 @@ void Board::handlePawnMove(int from, int to, bool isWhite, Pieces promotionPiece
 
     if ((isWhite && convertLocationToRows(to) == 7) || (!isWhite && convertLocationToRows(to) == 0)) {
         // Pawn promotes
-        uint64_t* newPieceBitBoard = getBitBoardFromPiece(promotionPiece, isWhite);
+        uint64_t* newPieceBitBoard = getBitBoardFromPiece(promotionPiece, colour);
         uint64_t newPieceMask = (1ULL << to);
         *newPieceBitBoard |= newPieceMask;
         pawnBitBoard ^= newPieceMask;
         state.bitboards(Colour::Both, promotionPiece) ^= newPieceMask;
-        state.bitboards(Colour::Both, Pawn) ^= newPieceMask;
-        state.mailBox[to] = convertPieceToBinary(promotionPiece, isWhite);
+        state.bitboards(Colour::Both, Piece::Pawn) ^= newPieceMask;
+        state.mailBox[to] = convertPieceToBinary(promotionPiece, colour);
         // Toggle on promotion piece hash, toggle off pawn hash, as the makeMove will toggle it on later, so this
         // cancels out and ensures no pawn remains on the backrank.
-        state.zhash ^= getZobristKeys().pieceKeys[isWhite][promotionPiece][to];
-        state.zhash ^= getZobristKeys().pieceKeys[isWhite][Pawn][to];
+        state.zhash ^= getZobristKeys().pieceKeys[colour][promotionPiece][to];
+        state.zhash ^= getZobristKeys().pieceKeys[colour][Piece::Pawn][to];
 
         eval += isWhite ? PieceValues[promotionPiece] : -PieceValues[promotionPiece];
-        eval -= isWhite ? PieceValues[Pawn] : -PieceValues[Pawn];
+        eval -= isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn];
 
-        eval += evaluatePieceSquare(promotionPiece, to, isWhite, false);
+        eval += evaluatePieceSquare(promotionPiece, to, colour, false);
         // Minus where pawn was going to, because the main make move will auto add it
-        eval -= evaluatePieceSquare(Pawn, to, isWhite, false);
+        eval -= evaluatePieceSquare(Piece::Pawn, to, colour, false);
 
         // Dont need to change piecelist as the location of the promotion piece is the same as where the pawn just moved
         // to.
@@ -389,26 +393,26 @@ void Board::handleRookCastle(int newKingLoc) {
             break;
 
         default:
-            std::runtime_error("Error, the king is making an illegal move");
+            throw std::runtime_error("Error, the king is making an illegal move");
     }
 
     uint64_t rookMoveMask = (1ULL << from) | (1ULL << to);
-    state.bitboards(rookColour, Rook) ^= rookMoveMask;
+    state.bitboards(rookColour, Piece::Rook) ^= rookMoveMask;
 
     state.occupancy(rookColour) ^= rookMoveMask;
     state.occupancy(Colour::Both) ^= rookMoveMask;
-    state.bitboards(Colour::Both, Rook) ^= rookMoveMask;
+    state.bitboards(Colour::Both, Piece::Rook) ^= rookMoveMask;
 
-    state.mailBox[to] = rookColour == Colour::White ? int(Rook) : int(Rook) + 8;
+    state.mailBox[to] = rookColour == Colour::White ? int(Piece::Rook) : int(Piece::Rook) + 8;
     state.mailBox[from] = 0;
 
-    state.zhash ^= (getZobristKeys().pieceKeys[(size_t)rookColour][Rook][from] ^
-                    getZobristKeys().pieceKeys[(size_t)rookColour][Rook][to]);
+    state.zhash ^= (getZobristKeys().pieceKeys[rookColour][Piece::Rook][from] ^
+                    getZobristKeys().pieceKeys[rookColour][Piece::Rook][to]);
 
     state.pieceList.movePiece(to, from, rookColour);
 
-    eval += evaluatePieceSquare(Rook, to, rookColour == Colour::White, false);
-    eval -= evaluatePieceSquare(Rook, from, rookColour == Colour::White, false);
+    eval += evaluatePieceSquare(Piece::Rook, to, rookColour, false);
+    eval -= evaluatePieceSquare(Piece::Rook, from, rookColour, false);
 }
 
 void Board::unmakeRookCastle(Move move) {
@@ -450,25 +454,25 @@ void Board::unmakeRookCastle(Move move) {
             break;
 
         default:
-            std::runtime_error("Error, the king is making an illegal move");
+            throw std::runtime_error("Error, the king is making an illegal move");
     }
 
     uint64_t rookMoveMask = (1ULL << to) | (1ULL << from);
 
-    state.bitboards(rookColour, Rook) ^= rookMoveMask;
+    state.bitboards(rookColour, Piece::Rook) ^= rookMoveMask;
 
     state.occupancy(rookColour) ^= rookMoveMask;
     state.occupancy(Colour::Both) ^= rookMoveMask;
-    state.bitboards(Colour::Both, Rook) ^= rookMoveMask;
+    state.bitboards(Colour::Both, Piece::Rook) ^= rookMoveMask;
 
-    state.mailBox[to] = rookColour == Colour::White ? int(Rook) : int(Rook) + 8;
+    state.mailBox[to] = rookColour == Colour::White ? int(Piece::Rook) : int(Piece::Rook) + 8;
     state.mailBox[from] = 0;
 
-    state.zhash ^= (getZobristKeys().pieceKeys[(size_t)rookColour][Rook][to] ^
-                    getZobristKeys().pieceKeys[(size_t)rookColour][Rook][from]);
+    state.zhash ^= (getZobristKeys().pieceKeys[rookColour][Piece::Rook][to] ^
+                    getZobristKeys().pieceKeys[rookColour][Piece::Rook][from]);
 
     state.pieceList.movePiece(to, from, rookColour);
 
-    eval += evaluatePieceSquare(Rook, to, rookColour == Colour::White, false);
-    eval -= evaluatePieceSquare(Rook, from, rookColour == Colour::White, false);
+    eval += evaluatePieceSquare(Piece::Rook, to, rookColour, false);
+    eval -= evaluatePieceSquare(Piece::Rook, from, rookColour, false);
 }

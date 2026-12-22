@@ -8,7 +8,7 @@ Move unpackMove(uint16_t data) {
     Move m;
     m.from = data & 0x3F;
     m.to = (data >> 6) & 0x3F;
-    m.promotionPiece = (Pieces)((data >> 12) & 7);
+    m.promotionPiece = (Piece)((data >> 12) & 7);
     m.nullMove = (data >> 15) & 1;
     return m;
 }

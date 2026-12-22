@@ -5,19 +5,10 @@
 #include <utility>
 
 template <typename T, typename Enum, std::size_t N>
-class EnumArray {
+class EnumArray : public std::array<T, N> {
     public:
-    template <typename... Args>
-        requires(sizeof...(Args) == N)
-
-    constexpr EnumArray(Args&&... args) : data_{T{std::forward<Args>(args)}...} {}
-
-    constexpr T& operator[](const std::size_t& i) noexcept { return data_[i]; }
-    const constexpr T& operator[](const std::size_t& i) const noexcept { return data_[i]; }
-
-    constexpr T& operator[](const Enum e) noexcept { return data_[std::to_underlying(e)]; }
-    const constexpr T& operator[](const Enum e) const noexcept { return data_[std::to_underlying(e)]; }
-
-    private:
-    std::array<T, N> data_;
+    template <typename Self>
+    constexpr decltype(auto) operator[](this Self&& self, const Enum e) noexcept {
+        return std::forward_like<Self>(self.std::template array<T, N>::operator[](std::to_underlying(e)));
+    }
 };
