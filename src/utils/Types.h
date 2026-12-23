@@ -1,19 +1,21 @@
 #pragma once
 
 #include <enumArray.h>
+#include <sys/types.h>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <ostream>
 #include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 enum class Piece : uint8_t { Bishop, Queen, Rook, King, Pawn, Knight, None };
-enum RaysDirection { North, South, East, West, NorthEast, SouthEast, NorthWest, SouthWest };
+enum class RaysDirection : uint8_t { North, South, East, West, NorthEast, SouthEast, NorthWest, SouthWest };
 enum class Colour : uint8_t { Black, White, Both };
 
 using Square = uint8_t;
@@ -21,16 +23,29 @@ using Square = uint8_t;
 constexpr size_t PieceCount = 6;
 constexpr size_t ColourCount = 3;
 
-constexpr std::array<RaysDirection, 8> ALL_DIRECTIONS = {North,     East,      South,     West,
-                                                         NorthEast, SouthEast, NorthWest, SouthWest};
-constexpr std::array<RaysDirection, 4> ORTHOGONAL_DIRECTIONS = {North, East, South, West};
-constexpr std::array<RaysDirection, 4> DIAGONAL_DIRECTIONS = {NorthEast, SouthEast, NorthWest, SouthWest};
+constexpr std::array<RaysDirection, 8> ALL_DIRECTIONS = {
+    RaysDirection::North,     RaysDirection::East,      RaysDirection::South,     RaysDirection::West,
+    RaysDirection::NorthEast, RaysDirection::SouthEast, RaysDirection::NorthWest, RaysDirection::SouthWest};
+constexpr std::array<RaysDirection, 4> ORTHOGONAL_DIRECTIONS = {RaysDirection::North, RaysDirection::East,
+                                                                RaysDirection::South, RaysDirection::West};
+constexpr std::array<RaysDirection, 4> DIAGONAL_DIRECTIONS = {RaysDirection::NorthEast, RaysDirection::SouthEast,
+                                                              RaysDirection::NorthWest, RaysDirection::SouthWest};
 constexpr std::array<Piece, PieceCount> ALL_PIECES{Piece::Bishop, Piece::Queen, Piece::Rook,
                                                    Piece::King,   Piece::Pawn,  Piece::Knight};
 constexpr std::array<Colour, 2> ALL_COLOURS{Colour::White, Colour::Black};
 
-// North, South, East, West, NorthEast, NorthWest, SouthEast, SouthWest
-constexpr std::array<int, 8> DIRECTION_OFFSETS = {8, -8, 1, -1, 9, -7, 7, -9};
+static constexpr inline EnumArray<int, RaysDirection, 8> DIRECTION_OFFSETS = [] {
+    EnumArray<int, RaysDirection, 8> offsets{};
+    offsets[RaysDirection::North] = 8;
+    offsets[RaysDirection::South] = -8;
+    offsets[RaysDirection::East] = 1;
+    offsets[RaysDirection::West] = -1;
+    offsets[RaysDirection::NorthEast] = 9;
+    offsets[RaysDirection::NorthWest] = 7;
+    offsets[RaysDirection::SouthEast] = -7;
+    offsets[RaysDirection::SouthWest] = -9;
+    return offsets;
+}();
 
 const std::string STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const int32_t MATESCORE = 30000;

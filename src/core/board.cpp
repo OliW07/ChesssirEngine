@@ -75,7 +75,8 @@ int Board::getFirstBlocker(Square square, RaysDirection direction) {
     if (!blockers)
         return -1;
 
-    if (direction == North || direction == East || direction == NorthEast || direction == NorthWest)
+    if (direction == RaysDirection::North || direction == RaysDirection::East ||
+        direction == RaysDirection::NorthEast || direction == RaysDirection::NorthWest)
         return ctz64(blockers);
 
     return 63 - clz64(blockers);

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "Types.h"
+#include "enumArray.h"
 
 namespace precomputedData {
 // TODO this is utter slop, use enum array
@@ -15,8 +16,7 @@ extern uint64_t whitePawnMoves[64];
 extern uint64_t blackPawnMoves[64];
 extern uint64_t whitePawnAttacks[64];
 extern uint64_t blackPawnAttacks[64];
-extern uint64_t rays[8][64];
-extern uint64_t rankMasks[8];
+extern EnumArray<uint64_t[64], RaysDirection, 8> rays;
 
 constexpr std::array<int, 64> pawnPieceSquares = {0,  0,  0,   0,  0,  0,   0,  0,  5,  10, 10, -20, -20, 10, 10, 5,
                                                   5,  -5, -10, 0,  0,  -10, -5, 5,  0,  0,  0,  20,  20,  0,  0,  0,
@@ -52,6 +52,9 @@ constexpr std::array<int, 64> kingEndPieceSquares = {
     -10, -30, -30, -10, 30,  40,  40,  30,  -10, -30, -30, -10, 30,  40,  40,  30,  -10, -30, -30, -10, 20, 30,
     30,  20,  -10, -30, -30, -20, -10, 0,   0,   -10, -20, -30, -50, -40, -30, -20, -20, -30, -40, -50};
 
+constexpr std::array<uint64_t, 8> rankMasks = {0x00000000000000FF, 0x000000000000FF00, 0x0000000000FF0000,
+                                               0x00000000FF000000, 0x000000FF00000000, 0x0000FF0000000000,
+                                               0x00FF000000000000, 0xFF00000000000000};
 }  // namespace precomputedData
 
 constexpr int mirrorSquare(int square) {

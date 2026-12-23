@@ -140,21 +140,21 @@ RaysDirection squaresToDirection(Square square1, Square square2) {
     RaysDirection direction;
 
     if (rowsDifference == 0 && columnsDifference > 0) {
-        direction = West;
+        direction = RaysDirection::West;
     } else if (rowsDifference == 0 && columnsDifference < 0) {
-        direction = East;
+        direction = RaysDirection::East;
     } else if (columnsDifference == 0 && rowsDifference > 0) {
-        direction = South;
+        direction = RaysDirection::South;
     } else if (columnsDifference == 0 && rowsDifference < 0) {
-        direction = North;
+        direction = RaysDirection::North;
     } else if (rowsDifference > 0 && columnsDifference > 0 && isDiagonal) {
-        direction = SouthWest;
+        direction = RaysDirection::SouthWest;
     } else if (rowsDifference < 0 && columnsDifference < 0 && isDiagonal) {
-        direction = NorthEast;
+        direction = RaysDirection::NorthEast;
     } else if (rowsDifference > 0 && columnsDifference < 0 && isDiagonal) {
-        direction = SouthEast;
+        direction = RaysDirection::SouthEast;
     } else if (rowsDifference < 0 && columnsDifference > 0 && isDiagonal) {
-        direction = NorthWest;
+        direction = RaysDirection::NorthWest;
     }
 
     return direction;

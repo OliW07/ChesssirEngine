@@ -1,6 +1,8 @@
 
 #include <cmath>
 
+#include "Types.h"
+#include "enumArray.h"
 #include "precompute.h"
 
 namespace precomputedData {
@@ -14,12 +16,9 @@ uint64_t whitePawnMoves[64] = {};
 uint64_t blackPawnMoves[64] = {};
 uint64_t whitePawnAttacks[64] = {};
 uint64_t blackPawnAttacks[64] = {};
+EnumArray<uint64_t[64], RaysDirection, 8> rays{};
 
-uint64_t rays[8][64] = {};
-
-uint64_t rankMasks[8] = {0x00000000000000FF, 0x000000000000FF00, 0x0000000000FF0000, 0x00000000FF000000,
-                         0x000000FF00000000, 0x0000FF0000000000, 0x00FF000000000000, 0xFF00000000000000};
-};  // namespace precomputedData
+}  // namespace precomputedData
 
 void computeKnightMoves(const Square square);
 void computeKingMoves(const Square square);
@@ -91,21 +90,25 @@ void computeKingMoves(const Square square) {
 
 void computeQueenMoves(const Square square) {
     precomputedData::queenMoves[square] =
-        (precomputedData::rays[North][square] | precomputedData::rays[East][square] |
-         precomputedData::rays[South][square] | precomputedData::rays[West][square] |
-         precomputedData::rays[NorthEast][square] | precomputedData::rays[SouthEast][square] |
-         precomputedData::rays[SouthWest][square] | precomputedData::rays[NorthWest][square]);
+        (precomputedData::rays[RaysDirection::North][square] | precomputedData::rays[RaysDirection::East][square] |
+         precomputedData::rays[RaysDirection::South][square] | precomputedData::rays[RaysDirection::West][square] |
+         precomputedData::rays[RaysDirection::NorthEast][square] |
+         precomputedData::rays[RaysDirection::SouthEast][square] |
+         precomputedData::rays[RaysDirection::SouthWest][square] |
+         precomputedData::rays[RaysDirection::NorthWest][square]);
 }
 
 void computeRookMoves(const Square square) {
-    precomputedData::rookMoves[square] = (precomputedData::rays[North][square] | precomputedData::rays[East][square] |
-                                          precomputedData::rays[South][square] | precomputedData::rays[West][square]);
+    precomputedData::rookMoves[square] =
+        (precomputedData::rays[RaysDirection::North][square] | precomputedData::rays[RaysDirection::East][square] |
+         precomputedData::rays[RaysDirection::South][square] | precomputedData::rays[RaysDirection::West][square]);
 }
 
 void computeBishopMoves(const Square square) {
-    precomputedData::bishopMoves[square] =
-        (precomputedData::rays[NorthEast][square] | precomputedData::rays[SouthEast][square] |
-         precomputedData::rays[SouthWest][square] | precomputedData::rays[NorthWest][square]);
+    precomputedData::bishopMoves[square] = (precomputedData::rays[RaysDirection::NorthEast][square] |
+                                            precomputedData::rays[RaysDirection::SouthEast][square] |
+                                            precomputedData::rays[RaysDirection::SouthWest][square] |
+                                            precomputedData::rays[RaysDirection::NorthWest][square]);
 }
 
 void computePawnMoves(const Square square, bool isWhite) {
@@ -160,8 +163,7 @@ void computeSlidingRays(const Square square) {
 
         int newLocation = square + offset;
 
-        bool diagonalSliding =
-            (direction == NorthEast || direction == SouthEast || direction == SouthWest || direction == NorthWest);
+        bool diagonalSliding = std::ranges::contains(DIAGONAL_DIRECTIONS, direction);
 
         uint64_t* RayBitBoard_p = &precomputedData::rays[direction][square];
 

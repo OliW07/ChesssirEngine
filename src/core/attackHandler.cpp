@@ -124,7 +124,8 @@ uint64_t AttackHandler::getAttackers(Square square, Colour attackingColour) {
         if (game.board.getColour(attackingPieceSquare) != attackingColour)
             continue;
 
-        bool straightSliding = (direction == North || direction == East || direction == West || direction == South);
+        bool straightSliding = (direction == RaysDirection::North || direction == RaysDirection::East ||
+                                direction == RaysDirection::West || direction == RaysDirection::South);
 
         if ((straightSliding && ((pieceType == Piece::Rook) || pieceType == Piece::Queen)) ||
             (!straightSliding && ((pieceType == Piece::Bishop || pieceType == Piece::Queen)))) {
@@ -200,11 +201,13 @@ uint64_t AttackHandler::getPinnedPieces(Colour colour, bool includeEnemies) {
         enum Piece enemyPiece = game.board.getPiece(secondBlocker);
 
         if ((enemyPiece == Piece::Bishop || enemyPiece == Piece::Queen) &&
-            (direction == NorthEast || direction == NorthWest || direction == SouthEast || direction == SouthWest)) {
+            (direction == RaysDirection::NorthEast || direction == RaysDirection::NorthWest ||
+             direction == RaysDirection::SouthEast || direction == RaysDirection::SouthWest)) {
             pinnedPieces |= (1ULL << firstBlocker);
 
         } else if ((enemyPiece == Piece::Rook || enemyPiece == Piece::Queen) &&
-                   (direction == North || direction == South || direction == East || direction == West)) {
+                   (direction == RaysDirection::North || direction == RaysDirection::South ||
+                    direction == RaysDirection::East || direction == RaysDirection::West)) {
             pinnedPieces |= (1ULL << firstBlocker);
         }
     }
