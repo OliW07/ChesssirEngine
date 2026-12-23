@@ -11,7 +11,7 @@ int generateFullEval(Board& board) {
         Piece pieceType = board.getPiece(square);
 
         eval += PieceValues[pieceType];
-        eval += evaluatePieceSquare(pieceType, square, Colour::White, false);
+        eval += evaluatePieceSquare(pieceType, square, Colour::White, GameProgression::Early);
     }
 
     for (int i = 0; i < board.state.pieceList.pieceCount[Colour::Black]; i++) {
@@ -19,7 +19,7 @@ int generateFullEval(Board& board) {
         Piece pieceType = board.getPiece(square);
 
         eval -= PieceValues[pieceType];
-        eval += evaluatePieceSquare(pieceType, square, Colour::Black, false);
+        eval += evaluatePieceSquare(pieceType, square, Colour::Black, GameProgression::Early);
     }
 
     return eval;

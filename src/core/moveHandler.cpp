@@ -51,8 +51,9 @@ void Board::makeMove(Move move) {
     state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.to];
     state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.from];
 
-    eval += evaluatePieceSquare(pieceType, move.to, colour, false);
-    eval -= evaluatePieceSquare(pieceType, move.from, colour, false);
+    // TODO: board should be tracking the current game progression, not hardcoding this shit
+    eval += evaluatePieceSquare(pieceType, move.to, colour, GameProgression::Early);
+    eval -= evaluatePieceSquare(pieceType, move.from, colour, GameProgression::Early);
 
     if (pieceType == Piece::Pawn) {
         handlePawnMove(move.from, move.to, colour, move.promotionPiece, *pieceBitBoard);
@@ -120,9 +121,10 @@ void Board::unmakeMove(Move move) {
         eval -= isWhite ? PieceValues[promotionType] : -PieceValues[promotionType];
         eval += isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn];
 
-        eval -= evaluatePieceSquare(promotionType, move.to, colour, false);
+        // TODO: bleugh
+        eval -= evaluatePieceSquare(promotionType, move.to, colour, GameProgression::Early);
         // Add back on where the pawn is, as later this will be subtracted, which is incorrect for pawn promotions
-        eval += evaluatePieceSquare(Piece::Pawn, move.to, colour, false);
+        eval += evaluatePieceSquare(Piece::Pawn, move.to, colour, GameProgression::Early);
     }
     // XOR old hash data out
     if (state.enPassantSquare != -1) {
@@ -161,8 +163,8 @@ void Board::unmakeMove(Move move) {
     state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.to];
     state.zhash ^= getZobristKeys().pieceKeys[colour][pieceType][move.from];
 
-    eval += evaluatePieceSquare(pieceType, move.from, colour, false);
-    eval -= evaluatePieceSquare(pieceType, move.to, colour, false);
+    eval += evaluatePieceSquare(pieceType, move.from, colour, GameProgression::Early);
+    eval -= evaluatePieceSquare(pieceType, move.to, colour, GameProgression::Early);
 
     if (restored.enPassantCapture) {
         int capturedPawnPos = isWhite ? move.to - 8 : move.to + 8;
@@ -174,7 +176,7 @@ void Board::unmakeMove(Move move) {
 
         eval -= (isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn]);
 
-        eval += evaluatePieceSquare(Piece::Pawn, capturedPawnPos, !colour, false);
+        eval += evaluatePieceSquare(Piece::Pawn, capturedPawnPos, !colour, GameProgression::Early);
 
         state.occupancy(enemyColour) ^= pawnMask;
         state.occupancy(Colour::Both) ^= pawnMask;
@@ -201,7 +203,7 @@ void Board::unmakeMove(Move move) {
         state.pieceList.addPiece(move.to, (Colour)!colour);
 
         eval -= (isWhite ? PieceValues[restored.capturedPiece] : -PieceValues[restored.capturedPiece]);
-        eval += evaluatePieceSquare(restored.capturedPiece, move.to, !colour, false);
+        eval += evaluatePieceSquare(restored.capturedPiece, move.to, !colour, GameProgression::Early);
     }
 
     if (state.whiteToMove != state.whiteStarts)
@@ -236,7 +238,7 @@ void Board::handleCapture(int from, int to, Colour colour) {
 
     // Caputuring an enemy piece increases your sides eval
     eval += (colour == Colour::White ? PieceValues[capturedPiece] : -PieceValues[capturedPiece]);
-    eval -= evaluatePieceSquare(capturedPiece, to, !colour, false);
+    eval -= evaluatePieceSquare(capturedPiece, to, !colour, GameProgression::Early);
 
     uint64_t* capturedBitBoard = getBitBoardFromPiece(capturedPiece, !colour);
     uint64_t capturedMask = (1ULL << to);
@@ -265,7 +267,7 @@ void Board::handleEnpassant(int from, int to, Colour colour) {
     uint64_t captureMask = 1ULL << capturePos;
 
     eval += isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn];
-    eval -= evaluatePieceSquare(Piece::Pawn, capturePos, !colour, false);
+    eval -= evaluatePieceSquare(Piece::Pawn, capturePos, !colour, GameProgression::Early);
 
     Colour enemyColour = isWhite ? Colour::Black : Colour::White;
     *capturedBitBoard ^= captureMask;
@@ -342,9 +344,9 @@ void Board::handlePawnMove(int from, int to, Colour colour, Piece promotionPiece
         eval += isWhite ? PieceValues[promotionPiece] : -PieceValues[promotionPiece];
         eval -= isWhite ? PieceValues[Piece::Pawn] : -PieceValues[Piece::Pawn];
 
-        eval += evaluatePieceSquare(promotionPiece, to, colour, false);
+        eval += evaluatePieceSquare(promotionPiece, to, colour, GameProgression::Early);
         // Minus where pawn was going to, because the main make move will auto add it
-        eval -= evaluatePieceSquare(Piece::Pawn, to, colour, false);
+        eval -= evaluatePieceSquare(Piece::Pawn, to, colour, GameProgression::Early);
 
         // Dont need to change piecelist as the location of the promotion piece is the same as where the pawn just moved
         // to.
@@ -411,8 +413,8 @@ void Board::handleRookCastle(int newKingLoc) {
 
     state.pieceList.movePiece(to, from, rookColour);
 
-    eval += evaluatePieceSquare(Piece::Rook, to, rookColour, false);
-    eval -= evaluatePieceSquare(Piece::Rook, from, rookColour, false);
+    eval += evaluatePieceSquare(Piece::Rook, to, rookColour, GameProgression::Early);
+    eval -= evaluatePieceSquare(Piece::Rook, from, rookColour, GameProgression::Early);
 }
 
 void Board::unmakeRookCastle(Move move) {
@@ -473,6 +475,6 @@ void Board::unmakeRookCastle(Move move) {
 
     state.pieceList.movePiece(to, from, rookColour);
 
-    eval += evaluatePieceSquare(Piece::Rook, to, rookColour, false);
-    eval -= evaluatePieceSquare(Piece::Rook, from, rookColour, false);
+    eval += evaluatePieceSquare(Piece::Rook, to, rookColour, GameProgression::Early);
+    eval -= evaluatePieceSquare(Piece::Rook, from, rookColour, GameProgression::Early);
 }

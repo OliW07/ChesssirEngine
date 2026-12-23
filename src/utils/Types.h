@@ -8,7 +8,6 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
-#include <ostream>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -17,6 +16,7 @@
 enum class Piece : uint8_t { Bishop, Queen, Rook, King, Pawn, Knight, None };
 enum class RaysDirection : uint8_t { North, South, East, West, NorthEast, SouthEast, NorthWest, SouthWest };
 enum class Colour : uint8_t { Black, White, Both };
+enum class GameProgression : uint8_t { Early, Late };
 
 using Square = uint8_t;
 
